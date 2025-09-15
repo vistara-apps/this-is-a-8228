@@ -1,44 +1,42 @@
-import React, { useState } from 'react';
-import { AppProvider } from './context/AppContext';
-import AppBar from './components/AppBar';
-import Dashboard from './components/Dashboard';
-import ReceiptScanner from './components/ReceiptScanner';
-import PantryView from './components/PantryView';
-import MealPlanner from './components/MealPlanner';
-import ShoppingList from './components/ShoppingList';
+import React, { useState } from 'react'
+import { AppProvider } from './context/AppContext'
+import Header from './components/Header'
+import Dashboard from './components/Dashboard'
+import ReceiptScanner from './components/ReceiptScanner'
+import PantryManager from './components/PantryManager'
+import MealPlanner from './components/MealPlanner'
+import ShoppingList from './components/ShoppingList'
 
 function App() {
-  const [currentView, setCurrentView] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState('dashboard')
 
-  const renderView = () => {
-    switch (currentView) {
+  const renderActiveComponent = () => {
+    switch (activeTab) {
       case 'dashboard':
-        return <Dashboard />;
+        return <Dashboard />
       case 'scanner':
-        return <ReceiptScanner />;
+        return <ReceiptScanner />
       case 'pantry':
-        return <PantryView />;
+        return <PantryManager />
       case 'meals':
-        return <MealPlanner />;
+        return <MealPlanner />
       case 'shopping':
-        return <ShoppingList />;
+        return <ShoppingList />
       default:
-        return <Dashboard />;
+        return <Dashboard />
     }
-  };
+  }
 
   return (
     <AppProvider>
-      <div className="min-h-screen gradient-bg">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <AppBar currentView={currentView} setCurrentView={setCurrentView} />
-          <main className="pb-20">
-            {renderView()}
-          </main>
-        </div>
+      <div className="min-h-screen bg-slate-50">
+        <Header activeTab={activeTab} setActiveTab={setActiveTab} />
+        <main className="container mx-auto px-4 py-6 max-w-6xl">
+          {renderActiveComponent()}
+        </main>
       </div>
     </AppProvider>
-  );
+  )
 }
 
-export default App;
+export default App

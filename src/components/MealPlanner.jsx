@@ -1,237 +1,288 @@
-import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
-import { CalendarDays, ChefHat, Loader2, RefreshCw, Clock, Users } from 'lucide-react';
-import Card from './ui/Card';
-import Button from './ui/Button';
-import Alert from './ui/Alert';
+import React, { useState } from 'react'
+import { useApp } from '../context/AppContext'
+import { Calendar, ChefHat, Clock, Users, Sparkles, RefreshCw } from 'lucide-react'
+import AIRecipeGenerator from './AIRecipeGenerator'
 
 const MealPlanner = () => {
-  const { state, dispatch } = useApp();
-  const { pantryItems, recipes, mealPlans, user } = state;
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedPlan, setGeneratedPlan] = useState(null);
+  const { state, addMealPlan, addRecipe } = useApp()
+  const [selectedWeek, setSelectedWeek] = useState(0)
+  const [showGenerator, setShowGenerator] = useState(false)
+  const [generatingPlan, setGeneratingPlan] = useState(false)
 
-  const generateMealPlan = async () => {
-    setIsGenerating(true);
+  const daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const mealTypes = ['breakfast', 'lunch', 'dinner']
+
+  const currentMealPlan = state.mealPlans[selectedWeek] || {
+    meals: []
+  }
+
+  const getMealForDay = (day, mealType) => {
+    return currentMealPlan.meals.find(meal => 
+      meal.day === day && meal.mealType === mealType
+    )
+  }
+
+  const generateAIMealPlan = async () => {
+    setGeneratingPlan(true)
     
     // Simulate AI meal plan generation
     setTimeout(() => {
-      const availableIngredients = pantryItems.map(item => item.itemName);
-      const mockMealPlan = {
-        mealPlanId: Date.now().toString(),
-        userId: user.userId,
-        startDate: new Date().toISOString(),
-        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        meals: [
-          {
-            day: 'Monday',
-            breakfast: {
-              name: 'Scrambled Eggs with Toast',
-              ingredients: ['Eggs', 'Bread', 'Butter'],
-              prepTime: 10,
-              available: true
-            },
-            lunch: {
-              name: 'Chicken and Rice Bowl',
-              ingredients: ['Chicken Breast', 'Rice', 'Broccoli'],
-              prepTime: 25,
-              available: pantryItems.some(item => item.itemName === 'Chicken Breast')
-            },
-            dinner: {
-              name: 'Vegetable Stir Fry',
-              ingredients: ['Broccoli', 'Rice', 'Soy Sauce'],
-              prepTime: 15,
-              available: true
-            }
-          },
-          {
-            day: 'Tuesday',
-            breakfast: {
-              name: 'Banana Smoothie',
-              ingredients: ['Bananas', 'Milk', 'Yogurt'],
-              prepTime: 5,
-              available: false
-            },
-            lunch: {
-              name: 'Chicken Salad',
-              ingredients: ['Chicken Breast', 'Lettuce', 'Tomatoes'],
-              prepTime: 15,
-              available: false
-            },
-            dinner: {
-              name: 'Rice and Vegetable Curry',
-              ingredients: ['Rice', 'Mixed Vegetables', 'Curry Powder'],
-              prepTime: 30,
-              available: true
-            }
-          },
-          {
-            day: 'Wednesday',
-            breakfast: {
-              name: 'Toast with Avocado',
-              ingredients: ['Bread', 'Avocado', 'Salt'],
-              prepTime: 5,
-              available: false
-            },
-            lunch: {
-              name: 'Leftover Curry',
-              ingredients: ['Rice', 'Curry'],
-              prepTime: 5,
-              available: true
-            },
-            dinner: {
-              name: 'Grilled Chicken with Vegetables',
-              ingredients: ['Chicken Breast', 'Broccoli', 'Rice'],
-              prepTime: 35,
-              available: true
-            }
-          }
-        ]
-      };
+      const newMealPlan = {
+        id: `plan-${Date.now()}`,
+        name: 'AI Generated Plan',
+        startDate: new Date().toISOString().split('T')[0],
+        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        meals: generateMealsFromPantry()
+      }
       
-      setGeneratedPlan(mockMealPlan);
-      setIsGenerating(false);
-    }, 2000);
-  };
+      addMealPlan(newMealPlan)
+      setGeneratingPlan(false)
+    }, 2000)
+  }
 
-  const saveMealPlan = () => {
-    if (generatedPlan) {
-      dispatch({ type: 'SET_MEAL_PLAN', payload: generatedPlan });
-      setGeneratedPlan(null);
+  const generateMealsFromPantry = () => {
+    const availableIngredients = state.pantryItems.map(item => item.name)
+    const meals = []
+    
+    // Simple meal generation logic based on available ingredients
+    daysOfWeek.forEach((day, dayIndex) => {
+      mealTypes.forEach(mealType => {
+        const meal = {
+          id: `meal-${Date.now()}-${dayIndex}-${mealType}`,
+          day,
+          mealType,
+          recipeName: getSuggestedRecipe(availableIngredients, mealType),
+          ingredients: availableIngredients.slice(0, 3) // Use first 3 ingredients as example
+        }
+        meals.push(meal)
+      })
+    })
+    
+    return meals
+  }
+
+  const getSuggestedRecipe = (ingredients, mealType) => {
+    const recipes = {
+      breakfast: ['Scrambled Eggs', 'Pancakes', 'Oatmeal', 'Toast with Avocado'],
+      lunch: ['Chicken Salad', 'Soup', 'Sandwich', 'Rice Bowl'],
+      dinner: ['Stir Fry', 'Pasta', 'Grilled Chicken', 'Vegetable Curry']
     }
-  };
+    
+    const mealRecipes = recipes[mealType] || recipes.dinner
+    return mealRecipes[Math.floor(Math.random() * mealRecipes.length)]
+  }
 
-  const currentMealPlan = mealPlans.length > 0 ? mealPlans[0] : null;
+  const getMealTypeIcon = (mealType) => {
+    const icons = {
+      breakfast: '🍳',
+      lunch: '🥪',
+      dinner: '🍽️'
+    }
+    return icons[mealType] || '🍽️'
+  }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <Card variant="glass" className="p-6">
-        <h2 className="text-2xl font-bold text-white mb-4 flex items-center space-x-2">
-          <CalendarDays className="w-6 h-6" />
-          <span>Meal Planner</span>
-        </h2>
-        <p className="text-white/70 mb-6">
-          Generate personalized meal plans based on your pantry inventory and preferences.
-        </p>
-
-        {/* Preferences Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="flex items-center space-x-2 text-white/80">
-            <Users className="w-5 h-5" />
-            <span>{user.preferences.householdSize} people</span>
-          </div>
-          <div className="flex items-center space-x-2 text-white/80">
-            <ChefHat className="w-5 h-5" />
-            <span>{user.preferences.skillLevel} level</span>
-          </div>
-          <div className="flex items-center space-x-2 text-white/80">
-            <Clock className="w-5 h-5" />
-            <span>Quick meals</span>
-          </div>
-        </div>
-
-        <Button 
-          onClick={generateMealPlan}
-          disabled={isGenerating}
-          variant="primary"
-          className="w-full sm:w-auto flex items-center justify-center space-x-2"
-        >
-          {isGenerating ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <RefreshCw className="w-5 h-5" />
-          )}
-          <span>{isGenerating ? 'Generating Plan...' : 'Generate New Meal Plan'}</span>
-        </Button>
-      </Card>
-
-      {/* Generated Meal Plan Preview */}
-      {generatedPlan && (
-        <Card variant="glass" className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-white">Generated Meal Plan</h3>
-            <div className="space-x-2">
-              <Button onClick={generateMealPlan} variant="outline" size="sm">
-                Regenerate
-              </Button>
-              <Button onClick={saveMealPlan} variant="primary" size="sm">
-                Save Plan
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {generatedPlan.meals.map(dayPlan => (
-              <MealDayCard key={dayPlan.day} dayPlan={dayPlan} />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* Current Meal Plan */}
-      {currentMealPlan && !generatedPlan && (
-        <Card variant="glass" className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-white">Current Meal Plan</h3>
-            <Button onClick={generateMealPlan} variant="outline" size="sm">
-              <RefreshCw className="w-4 h-4 mr-2" />
-              New Plan
-            </Button>
-          </div>
-
-          <div className="space-y-4">
-            {currentMealPlan.meals?.map(dayPlan => (
-              <MealDayCard key={dayPlan.day} dayPlan={dayPlan} />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {/* Tips */}
-      <Alert variant="info">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
         <div>
-          <h4 className="font-semibold mb-1">Meal Planning Tips</h4>
-          <ul className="text-sm space-y-1">
-            <li>• Plans are generated based on your current pantry items</li>
-            <li>• Green indicators show meals you can make with available ingredients</li>
-            <li>• Missing ingredients will be added to your shopping list</li>
-            <li>• Consider your household size and cooking skill level</li>
-          </ul>
+          <h2 className="text-3xl font-bold text-slate-900">Meal Planner</h2>
+          <p className="text-slate-600 mt-1">Plan your meals using ingredients from your pantry</p>
         </div>
-      </Alert>
-    </div>
-  );
-};
-
-const MealDayCard = ({ dayPlan }) => {
-  const mealTypes = ['breakfast', 'lunch', 'dinner'];
-
-  return (
-    <Card variant="outlined" className="p-4">
-      <h4 className="font-semibold text-white mb-3">{dayPlan.day}</h4>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {mealTypes.map(mealType => {
-          const meal = dayPlan[mealType];
-          if (!meal) return null;
-
-          return (
-            <div key={mealType} className="p-3 bg-white/5 rounded-lg">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-white/80 capitalize">{mealType}</span>
-                <div className={`w-3 h-3 rounded-full ${meal.available ? 'bg-green-400' : 'bg-yellow-400'}`} />
-              </div>
-              <h5 className="font-medium text-white mb-1">{meal.name}</h5>
-              <p className="text-xs text-white/70 mb-2">{meal.prepTime} min prep</p>
-              <div className="text-xs text-white/60">
-                {meal.ingredients.slice(0, 3).join(', ')}
-                {meal.ingredients.length > 3 && '...'}
-              </div>
-            </div>
-          );
-        })}
+        <div className="flex space-x-3">
+          <button
+            onClick={() => setShowGenerator(true)}
+            className="btn-secondary flex items-center space-x-2"
+          >
+            <ChefHat className="w-5 h-5" />
+            <span>Create Recipe</span>
+          </button>
+          <button
+            onClick={generateAIMealPlan}
+            disabled={generatingPlan}
+            className="btn-primary flex items-center space-x-2"
+          >
+            {generatingPlan ? (
+              <RefreshCw className="w-5 h-5 animate-spin" />
+            ) : (
+              <Sparkles className="w-5 h-5" />
+            )}
+            <span>{generatingPlan ? 'Generating...' : 'AI Meal Plan'}</span>
+          </button>
+        </div>
       </div>
-    </Card>
-  );
-};
 
-export default MealPlanner;
+      {/* AI Recipe Generator Modal */}
+      {showGenerator && (
+        <AIRecipeGenerator
+          onClose={() => setShowGenerator(false)}
+          onRecipeGenerated={(recipe) => {
+            addRecipe(recipe)
+            setShowGenerator(false)
+          }}
+        />
+      )}
+
+      {/* Available Ingredients */}
+      <div className="card p-6">
+        <h3 className="text-lg font-semibold text-slate-900 mb-4">Available Ingredients</h3>
+        <div className="flex flex-wrap gap-2">
+          {state.pantryItems.map((item) => (
+            <span
+              key={item.id}
+              className={`px-3 py-1 rounded-full text-sm font-medium ${
+                item.daysToExpiry <= 3 
+                  ? 'bg-orange-100 text-orange-800' 
+                  : 'bg-green-100 text-green-800'
+              }`}
+            >
+              {item.name} ({item.quantity} {item.unit})
+              {item.daysToExpiry <= 3 && ' ⚠️'}
+            </span>
+          ))}
+          {state.pantryItems.length === 0 && (
+            <p className="text-slate-500">No ingredients in pantry. Add some items first!</p>
+          )}
+        </div>
+      </div>
+
+      {/* Weekly Meal Plan */}
+      <div className="card p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-slate-900">Weekly Meal Plan</h3>
+          <div className="flex items-center space-x-2">
+            <Calendar className="w-5 h-5 text-slate-400" />
+            <span className="text-sm text-slate-600">Week of {new Date().toLocaleDateString()}</span>
+          </div>
+        </div>
+
+        {currentMealPlan.meals.length === 0 ? (
+          <div className="text-center py-12">
+            <ChefHat className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-slate-900 mb-2">No meal plan yet</h3>
+            <p className="text-slate-600 mb-6">Generate an AI-powered meal plan based on your pantry items</p>
+            <button
+              onClick={generateAIMealPlan}
+              disabled={generatingPlan}
+              className="btn-primary flex items-center space-x-2 mx-auto"
+            >
+              {generatingPlan ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <Sparkles className="w-5 h-5" />
+              )}
+              <span>{generatingPlan ? 'Generating Plan...' : 'Generate Meal Plan'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-full">
+              <thead>
+                <tr>
+                  <th className="text-left py-3 px-4 font-semibold text-slate-900">Day</th>
+                  {mealTypes.map(mealType => (
+                    <th key={mealType} className="text-left py-3 px-4 font-semibold text-slate-900 capitalize">
+                      {mealType}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {daysOfWeek.map((day) => (
+                  <tr key={day} className="hover:bg-slate-50">
+                    <td className="py-4 px-4 font-medium text-slate-900">{day}</td>
+                    {mealTypes.map(mealType => {
+                      const meal = getMealForDay(day, mealType)
+                      return (
+                        <td key={mealType} className="py-4 px-4">
+                          {meal ? (
+                            <div className="bg-blue-50 rounded-lg p-3">
+                              <div className="flex items-center space-x-2 mb-1">
+                                <span>{getMealTypeIcon(mealType)}</span>
+                                <span className="font-medium text-slate-900">{meal.recipeName}</span>
+                              </div>
+                              <div className="text-xs text-slate-600">
+                                {meal.ingredients.slice(0, 2).join(', ')}
+                                {meal.ingredients.length > 2 && ` +${meal.ingredients.length - 2} more`}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-center py-6 border-2 border-dashed border-slate-200 rounded-lg">
+                              <span className="text-slate-400 text-sm">No meal planned</span>
+                            </div>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Suggested Recipes */}
+      <div className="card p-6">
+        <h3 className="text-lg font-semibold text-slate-900 mb-4">Suggested Recipes</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {state.recipes.map((recipe) => (
+            <div key={recipe.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+              <div className="flex items-start justify-between mb-3">
+                <h4 className="font-semibold text-slate-900">{recipe.name}</h4>
+                <div className="flex items-center space-x-1 text-sm text-slate-500">
+                  <Clock className="w-4 h-4" />
+                  <span>{recipe.prepTime + recipe.cookTime}m</span>
+                </div>
+              </div>
+              
+              <p className="text-sm text-slate-600 mb-3">
+                {recipe.ingredients.slice(0, 3).join(', ')}
+                {recipe.ingredients.length > 3 && '...'}
+              </p>
+              
+              <div className="flex flex-wrap gap-1 mb-3">
+                {recipe.dietaryTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              
+              <button className="w-full btn-secondary text-sm py-2">
+                Add to Meal Plan
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Meal Plan Statistics */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card p-4 text-center">
+          <div className="text-2xl font-bold text-slate-900">{currentMealPlan.meals.length}</div>
+          <div className="text-sm text-slate-600">Planned Meals</div>
+        </div>
+        <div className="card p-4 text-center">
+          <div className="text-2xl font-bold text-green-600">
+            {state.pantryItems.filter(item => 
+              currentMealPlan.meals.some(meal => 
+                meal.ingredients.includes(item.name)
+              )
+            ).length}
+          </div>
+          <div className="text-sm text-slate-600">Ingredients Used</div>
+        </div>
+        <div className="card p-4 text-center">
+          <div className="text-2xl font-bold text-blue-600">{state.recipes.length}</div>
+          <div className="text-sm text-slate-600">Available Recipes</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default MealPlanner
